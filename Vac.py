@@ -16,17 +16,14 @@ st.write(
     " las variables automáticamente para que les des el valor que quieras."
 )
 
-# Entrada de la fórmula por parte del usuario
+# Entrada de la fórmula por parte del usuario (vacía por defecto y sin help)
 formula_texto = st.text_input(
     "Escribe tu fórmula aquí:",
-    value="2b + 3x - 5y",
-    help=(
-        "Puedes escribir multiplicaciones directas como 2x o 3(y+1). "
-        "Usa ^ o ** para potencias, y funciones como sin(), cos(), sqrt(), etc."
-    ),
+    value="",
+    placeholder="Ejemplo: 2b + 3x - 5y",
 )
 
-if formula_texto:
+if formula_texto.strip():
   try:
     # Configurar las transformaciones para aceptar multiplicación implícita (2b -> 2*b)
     # y potencias con el símbolo ^ (x^2 -> x**2)
