@@ -60,11 +60,11 @@ st.write(
     " las variables automáticamente para que les des el valor que quieras."
 )
 
-# Entrada de la fórmula por parte del usuario (vacía y sin ejemplo)
+# Entrada de la fórmula por parte del usuario (vacía con ejemplo "a")
 formula_texto = st.text_input(
     "Escribe tu fórmula aquí:",
     value="",
-    placeholder="",
+    placeholder="a",
 )
 
 if formula_texto.strip():
