@@ -1,193 +1,370 @@
 import streamlit as st
-import sympy as sp
-from sympy.parsing.sympy_parser import (
-    parse_expr,
-    standard_transformations,
-    implicit_multiplication_application,
-    convert_xor,
-)
+import streamlit.components.v1 as components
 
-st.set_page_config(page_title="Evaluador de Formulas", layout="wide")
+st.set_page_config(page_title="Simulador de Proyectil 120 FPS", layout="wide")
 
-if "formula_texto" not in st.session_state:
-    st.session_state.formula_texto = "a*x^2 + b*x + c"
-if "formula_pendiente" not in st.session_state:
-    st.session_state.formula_pendiente = None
-if "panel_izquierdo_abierto" not in st.session_state:
-    st.session_state.panel_izquierdo_abierto = True
+st.title("Simulador de Proyectil al Objetivo (120 FPS)")
 
-# Aplicar cambio pendiente antes de crear el widget text_input
-if st.session_state.formula_pendiente is not None:
-    st.session_state.formula_texto = st.session_state.formula_pendiente
-    st.session_state.formula_pendiente = None
+col_controles, col_animacion = st.columns([1, 2.5], gap="large")
 
-SIMBOLOS = [
-    {"nombre": "Pi", "etiqueta": "pi", "snippet": "pi", "tags": "pi constante circulo"},
-    {"nombre": "Euler (e)", "etiqueta": "E", "snippet": "E", "tags": "euler exponencial e numero"},
-    {"nombre": "Exponente", "etiqueta": "^(n)", "snippet": "^(2)", "tags": "exponente potencia elevar ^"},
-    {"nombre": "Raiz cuadrada", "etiqueta": "sqrt(x)", "snippet": "sqrt(x)", "tags": "raiz cuadrada radical sqrt"},
-    {"nombre": "Sumatoria", "etiqueta": "Sum(k, (k, 1, n))", "snippet": "Sum(k, (k, 1, n))", "tags": "sumatoria suma sigma sum"},
-    {"nombre": "Productoria", "etiqueta": "Product(k, (k, 1, n))", "snippet": "Product(k, (k, 1, n))", "tags": "productoria producto pi mayuscula"},
-    {"nombre": "Seno", "etiqueta": "sin(x)", "snippet": "sin(x)", "tags": "seno trigonometria sin"},
-    {"nombre": "Coseno", "etiqueta": "cos(x)", "snippet": "cos(x)", "tags": "coseno trigonometria cos"},
-    {"nombre": "Tangente", "etiqueta": "tan(x)", "snippet": "tan(x)", "tags": "tangente trigonometria tan"},
-    {"nombre": "Logaritmo natural", "etiqueta": "log(x)", "snippet": "log(x)", "tags": "logaritmo natural ln log"},
-    {"nombre": "Exponencial", "etiqueta": "exp(x)", "snippet": "exp(x)", "tags": "exponencial e^x exp"},
-    {"nombre": "Fraccion", "etiqueta": "(a)/(b)", "snippet": "(a)/(b)", "tags": "fraccion division cociente"},
-]
-
-
-def preparar_insercion(snippet: str, objetivo: str, posicion: str) -> None:
-    actual = st.session_state.formula_texto
-    if posicion == "Delante del valor":
-        if objetivo and objetivo in actual:
-            idx = actual.find(objetivo)
-            conector = "*" if snippet[-1:].isalnum() and actual[idx : idx + 1].isalnum() else ""
-            st.session_state.formula_pendiente = actual[:idx] + snippet + conector + actual[idx:]
-        else:
-            st.session_state.formula_pendiente = f"{snippet} + {actual}" if actual.strip() else snippet
-    elif posicion == "Detras del valor":
-        if objetivo and objetivo in actual:
-            idx = actual.find(objetivo) + len(objetivo)
-            st.session_state.formula_pendiente = actual[:idx] + snippet + actual[idx:]
-        else:
-            st.session_state.formula_pendiente = f"{actual} + {snippet}" if actual.strip() else snippet
-    else:
-        st.session_state.formula_pendiente = f"{actual} + {snippet}" if actual.strip() else snippet
-
-
-st.markdown(
-    """
-    <style>
-        .block-container {
-            padding-top: 2rem;
-            padding-bottom: 1.5rem;
-            max-width: 100%;
-        }
-        div[data-testid="stVerticalBlock"] {
-            gap: 0.75rem;
-        }
-        h1, h2, h3 {
-            margin-top: 0.35rem !important;
-            margin-bottom: 0.35rem !important;
-            padding-top: 0 !important;
-            padding-bottom: 0 !important;
-        }
-        p {
-            margin-bottom: 0.35rem !important;
-        }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-# Proporcion 30% izquierda (3 de 10 columnas) cuando esta abierto
-if st.session_state.panel_izquierdo_abierto:
-    col_izq, col_der = st.columns([3, 7], gap="medium")
-else:
-    col_izq, col_der = None, st.container()
-
-if col_izq is not None:
-    with col_izq:
-        if st.button("Ocultar panel izquierdo", key="btn_ocultar_izq", use_container_width=True):
-            st.session_state.panel_izquierdo_abierto = False
-            st.rerun()
-
-        st.markdown("**Biblioteca de simbolos**")
-        busqueda = st.text_input(
-            "Buscar simbolo:",
-            placeholder="pi, sumatoria, productoria, raiz...",
-            key="buscar_simbolo",
-        ).strip().lower()
-
-        posicion_insercion = st.radio(
-            "Insertar respecto al valor:",
-            options=["Delante del valor", "Detras del valor", "Al final"],
-            horizontal=True,
-            key="posicion_insercion",
-        )
-
-        valor_objetivo = st.text_input(
-            "Valor o fragmento de referencia:",
-            placeholder="Ej: x, a, y, 2",
-            key="valor_objetivo",
-        ).strip()
-
-        simbolos_filtrados = [
-            s
-            for s in SIMBOLOS
-            if not busqueda
-            or busqueda in s["nombre"].lower()
-            or busqueda in s["etiqueta"].lower()
-            or busqueda in s["tags"].lower()
-        ]
-
-        if not simbolos_filtrados:
-            st.info("No se encontraron simbolos con ese filtro.")
-        else:
-            for s in simbolos_filtrados:
-                c_btn, c_txt = st.columns([1.4, 1.6])
-                with c_btn:
-                    st.button(
-                        s["etiqueta"],
-                        key=f"sim_{s['nombre']}",
-                        use_container_width=True,
-                        on_click=preparar_insercion,
-                        args=(s["snippet"], valor_objetivo, posicion_insercion),
-                    )
-                with c_txt:
-                    st.caption(s["nombre"])
-
-with col_der:
-    if not st.session_state.panel_izquierdo_abierto:
-        if st.button("Abrir panel izquierdo", key="btn_abrir_izq"):
-            st.session_state.panel_izquierdo_abierto = True
-            st.rerun()
-
-    st.title("Creador y Evaluador de Formulas")
-
-    formula_texto = st.text_input(
-        "Escribe tu formula matematica:",
-        key="formula_texto",
-        help="Ejemplos: (x + y)^2, sqrt(a^2 + b^2), sin(x) + pi*r^2",
+with col_controles:
+    st.subheader("Parametros")
+    altura_inicial = st.slider(
+        "Altura inicial del proyectil (m):",
+        min_value=0.0,
+        max_value=80.0,
+        value=15.0,
+        step=0.5,
     )
-
-    transformaciones = standard_transformations + (
-        implicit_multiplication_application,
-        convert_xor,
+    velocidad_inicial = st.slider(
+        "Velocidad inicial (m/s):",
+        min_value=10.0,
+        max_value=80.0,
+        value=38.0,
+        step=1.0,
     )
+    angulo_grados = st.slider(
+        "Angulo de lanzamiento (grados):",
+        min_value=0.0,
+        max_value=85.0,
+        value=35.0,
+        step=1.0,
+    )
+    distancia_objetivo = st.slider(
+        "Distancia al objetivo (m):",
+        min_value=20.0,
+        max_value=250.0,
+        value=140.0,
+        step=5.0,
+    )
+    altura_objetivo = st.slider(
+        "Altura del objetivo (m):",
+        min_value=0.0,
+        max_value=60.0,
+        value=0.0,
+        step=1.0,
+    )
+    gravedad = 9.81
+    st.caption(f"Gravedad fija: {gravedad} m/s²")
 
-    if formula_texto.strip():
-        try:
-            expresion = parse_expr(formula_texto, transformations=transformaciones)
+html_animacion = f"""
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<style>
+  body {{
+    margin: 0;
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px;
+    box-sizing: border-box;
+  }}
+  canvas {{
+    width: 100%;
+    max-width: 900px;
+    height: auto;
+    border-radius: 10px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    display: block;
+  }}
+  .barra {{
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 10px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }}
+  .botones {{
+    display: flex;
+    gap: 8px;
+  }}
+  button {{
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+    font-weight: 600;
+  }}
+  button:hover {{
+    background: #1d4ed8;
+  }}
+  button.sec {{
+    background: #475569;
+  }}
+  button.sec:hover {{
+    background: #334155;
+  }}
+  .info {{
+    font-size: 13px;
+    color: #cbd5e1;
+  }}
+</style>
+</head>
+<body>
+  <canvas id="canvas" width="900" height="460"></canvas>
+  <div class="barra">
+    <div class="botones">
+      <button id="btnLanzar">Lanzar</button>
+      <button id="btnReiniciar" class="sec">Reiniciar</button>
+    </div>
+    <div class="info" id="estado">Listo para lanzar</div>
+    <div class="info" id="fpsInfo">Objetivo: 120 FPS</div>
+  </div>
 
-            st.markdown("**Formula actual**")
-            st.latex(sp.latex(expresion))
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const estadoEl = document.getElementById("estado");
+const fpsEl = document.getElementById("fpsInfo");
 
-            variables = sorted(expresion.free_symbols, key=lambda s: s.name)
-            valores = {}
+// Parametros desde Streamlit
+const h0 = {altura_inicial};
+const v0 = {velocidad_inicial};
+const angDeg = {angulo_grados};
+const targetX = {distancia_objetivo};
+const targetY = {altura_objetivo};
+const g = {gravedad};
 
-            if variables:
-                st.markdown("**Valores de las variables**")
-                columnas = st.columns(min(len(variables), 3))
+const angRad = angDeg * Math.PI / 180;
+const vx = v0 * Math.cos(angRad);
+const vy = v0 * Math.sin(angRad);
 
-                for i, var in enumerate(variables):
-                    with columnas[i % 3]:
-                        val = st.number_input(
-                            f"{var.name}:",
-                            value=1.0,
-                            step=0.5,
-                            format="%.4f",
-                            key=f"var_{var.name}",
-                        )
-                        valores[var] = int(val) if val.is_integer() else val
+// Escala del mundo al lienzo
+const marginLeft = 60;
+const marginRight = 40;
+const marginBottom = 45;
+const marginTop = 30;
+const maxWorldX = Math.max(260, targetX + 30);
+const maxWorldY = Math.max(110, h0 + (vy * vy) / (2 * g) + 15, targetY + 20);
 
-            resultado_exacto = expresion.subs(valores)
+const scaleX = (canvas.width - marginLeft - marginRight) / maxWorldX;
+const scaleY = (canvas.height - marginTop - marginBottom) / maxWorldY;
 
-            st.markdown("**Resultado**")
-            if resultado_exacto in (sp.zoo, sp.nan, sp.oo, -sp.oo):
-                st.warning("El resultado es indefinido o tiende a infinito.")
-            st.latex(sp.latex(resultado_exacto))
+function toCanvasX(x) {{
+  return marginLeft + x * scaleX;
+}}
+function toCanvasY(y) {{
+  return canvas.height - marginBottom - y * scaleY;
+}}
 
-        except Exception as e:
-            st.error(f"Error de sintaxis en la formula. Verifica los parentesis u operadores. ({e})")
+// Simulacion con paso fijo de 120 Hz (1 / 120 s)
+const FIXED_DT = 1 / 120;
+let accumulator = 0;
+let lastFrameTime = null;
+let simTime = 0;
+let running = false;
+let finished = false;
+let hitTarget = false;
+let trail = [];
+
+// Calculo de FPS reales
+let frameCount = 0;
+let fpsTimer = 0;
+
+function resetSim() {{
+  simTime = 0;
+  accumulator = 0;
+  lastFrameTime = null;
+  running = false;
+  finished = false;
+  hitTarget = false;
+  trail = [{{ x: 0, y: h0 }}];
+  estadoEl.textContent = "Listo para lanzar";
+  draw();
+}}
+
+function stepPhysics() {{
+  if (!running || finished) return;
+
+  simTime += FIXED_DT;
+  const x = vx * simTime;
+  const y = h0 + vy * simTime - 0.5 * g * simTime * simTime;
+
+  trail.push({{ x, y: Math.max(0, y) }});
+
+  // Comprobar impacto con el objetivo (radio de 6 metros en escala visual)
+  const dx = x - targetX;
+  const dy = y - targetY;
+  const hitRadius = 6.5;
+  if (Math.hypot(dx, dy) <= hitRadius) {{
+    hitTarget = true;
+    finished = true;
+    running = false;
+    estadoEl.textContent = `Impacto en el objetivo en t = ${{simTime.toFixed(2)}} s`;
+    return;
+  }}
+
+  // Comprobar impacto con el suelo o salida de pantalla
+  if (y <= 0 || x > maxWorldX) {{
+    finished = true;
+    running = false;
+    const dist = x.toFixed(1);
+    estadoEl.textContent = `Cayo en x = ${{dist}} m (t = ${{simTime.toFixed(2)}} s) - No alcanzo el objetivo`;
+  }}
+}}
+
+function drawGrid() {{
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 1;
+  ctx.font = "11px system-ui";
+  ctx.fillStyle = "#94a3b8";
+
+  // Eje X cada 25 m
+  for (let x = 0; x <= maxWorldX; x += 25) {{
+    const cx = toCanvasX(x);
+    ctx.beginPath();
+    ctx.moveTo(cx, marginTop);
+    ctx.lineTo(cx, canvas.height - marginBottom);
+    ctx.stroke();
+    ctx.fillText(x + "m", cx - 10, canvas.height - marginBottom + 18);
+  }}
+
+  // Eje Y cada 20 m
+  for (let y = 0; y <= maxWorldY; y += 20) {{
+    const cy = toCanvasY(y);
+    ctx.beginPath();
+    ctx.moveTo(marginLeft, cy);
+    ctx.lineTo(canvas.width - marginRight, cy);
+    ctx.stroke();
+    ctx.fillText(y + "m", 14, cy + 4);
+  }}
+
+  // Suelo
+  ctx.strokeStyle = "#64748b";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(marginLeft, toCanvasY(0));
+  ctx.lineTo(canvas.width - marginRight, toCanvasY(0));
+  ctx.stroke();
+}}
+
+function draw() {{
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawGrid();
+
+  // Plataforma de lanzamiento segun la altura inicial
+  const baseX = toCanvasX(0);
+  const baseY0 = toCanvasY(0);
+  const launchY = toCanvasY(h0);
+  ctx.fillStyle = "#475569";
+  ctx.fillRect(baseX - 10, launchY, 20, Math.max(0, baseY0 - launchY));
+
+  // Trayectoria teorica punteada
+  ctx.save();
+  ctx.setLineDash([5, 5]);
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let t = 0; t < 25; t += 0.05) {{
+    const px = vx * t;
+    const py = h0 + vy * t - 0.5 * g * t * t;
+    if (py < 0 || px > maxWorldX) break;
+    if (t === 0) ctx.moveTo(toCanvasX(px), toCanvasY(py));
+    else ctx.lineTo(toCanvasX(px), toCanvasY(py));
+  }}
+  ctx.stroke();
+  ctx.restore();
+
+  // Objetivo (diana)
+  const tx = toCanvasX(targetX);
+  const ty = toCanvasY(targetY);
+  if (targetY > 0) {{
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(tx, baseY0);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+  }}
+  ctx.beginPath();
+  ctx.arc(tx, ty, 12, 0, Math.PI * 2);
+  ctx.fillStyle = hitTarget ? "#22c55e" : "#ef4444";
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(tx, ty, 6, 0, Math.PI * 2);
+  ctx.fillStyle = "#f8fafc";
+  ctx.fill();
+
+  // Estela del proyectil
+  if (trail.length > 1) {{
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    trail.forEach((p, i) => {{
+      const cx = toCanvasX(p.x);
+      const cy = toCanvasY(p.y);
+      if (i === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    }});
+    ctx.stroke();
+  }}
+
+  // Proyectil actual
+  const last = trail[trail.length - 1];
+  const px = toCanvasX(last.x);
+  const py = toCanvasY(last.y);
+  ctx.beginPath();
+  ctx.arc(px, py, 7, 0, Math.PI * 2);
+  ctx.fillStyle = "#fbbf24";
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#f59e0b";
+  ctx.stroke();
+}}
+
+function loop(timestamp) {{
+  if (lastFrameTime === null) lastFrameTime = timestamp;
+  const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
+  lastFrameTime = timestamp;
+
+  // Contador de FPS
+  frameCount++;
+  fpsTimer += dt;
+  if (fpsTimer >= 0.5) {{
+    const fps = Math.round(frameCount / fpsTimer);
+    fpsEl.textContent = `FPS pantalla: ${{fps}} | Fisica: 120 Hz`;
+    frameCount = 0;
+    fpsTimer = 0;
+  }}
+
+  if (running) {{
+    accumulator += dt;
+    while (accumulator >= FIXED_DT) {{
+      stepPhysics();
+      accumulator -= FIXED_DT;
+    }}
+  }}
+
+  draw();
+  requestAnimationFrame(loop);
+}}
+
+document.getElementById("btnLanzar").addEventListener("click", () => {{
+  if (finished) resetSim();
+  running = true;
+  estadoEl.textContent = "Proyectil en vuelo...";
+}});
+
+document.getElementById("btnReiniciar").addEventListener("click", resetSim);
+
+resetSim();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+"""
+
+with col_animacion:
+    components.html(html_animacion, height=540)
