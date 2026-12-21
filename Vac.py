@@ -10,7 +10,7 @@ from sympy.parsing.sympy_parser import (
 # Configuración de la página
 st.set_page_config(page_title="Creador de Fórmulas", page_icon=None)
 
-# Estilos CSS: distancias compactas, espacio entre descripción y input, y resultado ligeramente más grande
+# Estilos CSS: distancias compactas, espacio entre descripción y input, y resultado más grande y centrado
 st.markdown(
     """
     <style>
@@ -36,7 +36,8 @@ st.markdown(
             margin-bottom: 0.2rem;
         }
         div[data-testid="stAlert"] p {
-            font-size: 1.15rem !important;
+            font-size: 1.6rem !important;
+            text-align: center !important;
             margin-bottom: 0.15rem !important;
         }
     </style>
