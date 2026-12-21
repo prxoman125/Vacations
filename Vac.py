@@ -10,7 +10,7 @@ from sympy.parsing.sympy_parser import (
 # Configuración de la página
 st.set_page_config(page_title="Creador de Fórmulas", page_icon=None)
 
-# Estilos CSS: distancias compactas, espacio entre descripción y input, y resultado más arriba, grande y centrado
+# Estilos CSS: distancias compactas, espacio entre descripción y input, y número del resultado más arriba
 st.markdown(
     """
     <style>
@@ -35,19 +35,16 @@ st.markdown(
         div[data-testid="stTextInput"], div[data-testid="stNumberInput"] {
             margin-bottom: 0.2rem;
         }
-        .resultado-titulo {
-            margin-top: 0.05rem !important;
-            margin-bottom: 0.05rem !important;
-        }
-        div[data-testid="stAlert"] {
-            margin-top: 0.05rem !important;
-            padding-top: 0.45rem !important;
-            padding-bottom: 0.45rem !important;
-        }
         div[data-testid="stAlert"] p {
             font-size: 1.6rem !important;
             text-align: center !important;
+            margin-top: -0.35rem !important;
             margin-bottom: 0.05rem !important;
+            line-height: 1.1 !important;
+        }
+        div[data-testid="stAlert"] strong {
+            position: relative !important;
+            top: -0.2rem !important;
         }
     </style>
     """,
@@ -107,13 +104,13 @@ if formula_texto.strip():
       # Cálculo automático del resultado
       resultado = expresion.subs(valores).evalf()
 
-      st.markdown('<h3 class="resultado-titulo">Resultado:</h3>', unsafe_allow_html=True)
+      st.markdown("### Resultado:")
       st.success(f"**{resultado:.4f}**")
 
     else:
       # Si el usuario solo puso números (ej. 5 + 3 * 2)
       resultado = expresion.evalf()
-      st.markdown('<h3 class="resultado-titulo">Resultado:</h3>', unsafe_allow_html=True)
+      st.markdown("### Resultado:")
       st.success(f"**{resultado:.4f}**")
 
   except Exception:
