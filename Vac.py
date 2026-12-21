@@ -9,25 +9,25 @@ from sympy.parsing.sympy_parser import (
 
 st.set_page_config(page_title="Evaluador de Fórmulas", layout="centered")
 
-# CSS para reducir el espacio vertical entre elementos
+# Espaciado vertical intermedio
 st.markdown(
     """
     <style>
         .block-container {
-            padding-top: 2rem;
-            padding-bottom: 1rem;
+            padding-top: 2.5rem;
+            padding-bottom: 1.5rem;
         }
         div[data-testid="stVerticalBlock"] {
-            gap: 0.4rem;
+            gap: 0.75rem;
         }
         h1, h2, h3 {
-            margin-top: 0.2rem !important;
-            margin-bottom: 0.2rem !important;
+            margin-top: 0.35rem !important;
+            margin-bottom: 0.35rem !important;
             padding-top: 0 !important;
             padding-bottom: 0 !important;
         }
         p {
-            margin-bottom: 0.2rem !important;
+            margin-bottom: 0.35rem !important;
         }
     </style>
     """,
