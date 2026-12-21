@@ -76,15 +76,29 @@ if formula_texto.strip():
         convert_xor,
     )
 
-    # Convertir el texto en una expresión matemática usando parse_expr
-    expresion = parse_expr(formula_texto, transformations=transformaciones)
+    tiene_igual = "=" in formula_texto
 
-    # Mostrar la fórmula en formato matemático bonito (LaTeX)
-    st.markdown("### Tu fórmula:")
-    st.latex(sp.latex(expresion))
+    if tiene_igual:
+      partes = formula_texto.split("=")
+      if len(partes) != 2 or not partes[0].strip() or not partes[1].strip():
+        raise ValueError("Formato de igualdad inválido")
 
-    # Extraer automáticamente las variables (símbolos) y ordenarlas alfabéticamente
-    variables = sorted(list(expresion.free_symbols), key=lambda s: s.name)
+      expr_izq = parse_expr(partes[0].strip(), transformations=transformaciones)
+      expr_der = parse_expr(partes[1].strip(), transformations=transformaciones)
+
+      st.markdown("### Tu fórmula:")
+      st.latex(f"{sp.latex(expr_izq)} = {sp.latex(expr_der)}")
+
+      variables = sorted(
+          list(expr_izq.free_symbols | expr_der.free_symbols),
+          key=lambda s: s.name,
+      )
+    else:
+      expresion = parse_expr(formula_texto, transformations=transformaciones)
+      st.markdown("### Tu fórmula:")
+      st.latex(sp.latex(expresion))
+
+      variables = sorted(list(expresion.free_symbols), key=lambda s: s.name)
 
     if variables:
       st.markdown("### Asigna valores a tus variables:")
@@ -104,20 +118,41 @@ if formula_texto.strip():
               key=f"input_{var}",
           )
 
-      # Cálculo automático del resultado
-      resultado = expresion.subs(valores).evalf()
+      if tiene_igual:
+        res_izq = float(expr_izq.subs(valores).evalf())
+        res_der = float(expr_der.subs(valores).evalf())
+        cumple = abs(res_izq - res_der) < 1e-6
 
-      st.markdown("### Resultado:")
-      st.success(f"**{resultado:.4f}**")
+        st.markdown("### Resultado:")
+        st.success(f"**Izq: {res_izq:.4f}  |  Der: {res_der:.4f}**")
+        if cumple:
+          st.caption("Ambos lados coinciden con estos valores.")
+        else:
+          st.caption("Ambos lados son distintos con estos valores.")
+      else:
+        resultado = expresion.subs(valores).evalf()
+        st.markdown("### Resultado:")
+        st.success(f"**{resultado:.4f}**")
 
     else:
-      # Si el usuario solo puso números (ej. 5 + 3 * 2)
-      resultado = expresion.evalf()
-      st.markdown("### Resultado:")
-      st.success(f"**{resultado:.4f}**")
+      if tiene_igual:
+        res_izq = float(expr_izq.evalf())
+        res_der = float(expr_der.evalf())
+        cumple = abs(res_izq - res_der) < 1e-6
+
+        st.markdown("### Resultado:")
+        st.success(f"**Izq: {res_izq:.4f}  |  Der: {res_der:.4f}**")
+        if cumple:
+          st.caption("La igualdad se cumple.")
+        else:
+          st.caption("La igualdad no se cumple.")
+      else:
+        resultado = expresion.evalf()
+        st.markdown("### Resultado:")
+        st.success(f"**{resultado:.4f}**")
 
   except Exception:
     st.error(
         "No pude entender la fórmula. Revisa que esté bien escrita "
-        "(por ejemplo: `2x + 3y`, `5(a + b)` o `x^2`)."
+        "(por ejemplo: `2x + 3y`, `y = 2x + 3` o `x^2`)."
     )
