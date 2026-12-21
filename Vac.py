@@ -8,9 +8,9 @@ from sympy.parsing.sympy_parser import (
 )
 
 # Configuración de la página
-st.set_page_config(page_title="Creador de Fórmulas", page_icon="🧮")
+st.set_page_config(page_title="Creador de Fórmulas", page_icon=None)
 
-# Estilos CSS: distancias compactas en general, con un poco más de espacio entre la descripción y el input
+# Estilos CSS: distancias compactas, espacio entre descripción y input, y resultado ligeramente más grande
 st.markdown(
     """
     <style>
@@ -35,12 +35,16 @@ st.markdown(
         div[data-testid="stTextInput"], div[data-testid="stNumberInput"] {
             margin-bottom: 0.2rem;
         }
+        div[data-testid="stAlert"] p {
+            font-size: 1.15rem !important;
+            margin-bottom: 0.15rem !important;
+        }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-st.title("🧮 Creador de Fórmulas Matemáticas")
+st.title("Creador de Fórmulas Matemáticas")
 st.write(
     "Escribe tu propia fórmula usando letras como variables. La app detectará"
     " las variables automáticamente para que les des el valor que quieras."
