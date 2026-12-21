@@ -1,5 +1,11 @@
 import streamlit as st
 import sympy as sp
+from sympy.parsing.sympy_parser import (
+    convert_xor,
+    implicit_multiplication_application,
+    parse_expr,
+    standard_transformations,
+)
 
 # Configuración de la página
 st.set_page_config(page_title="Creador de Fórmulas", page_icon="🧮")
@@ -13,17 +19,24 @@ st.write(
 # Entrada de la fórmula por parte del usuario
 formula_texto = st.text_input(
     "Escribe tu fórmula aquí:",
-    value="m * a",
+    value="2b + 3x - 5y",
     help=(
-        "Usa + para sumar, - para restar, * para multiplicar, / para dividir y"
-        " ** para potencias. También puedes usar sin(), cos(), sqrt(), etc."
+        "Puedes escribir multiplicaciones directas como 2x o 3(y+1). "
+        "Usa ^ o ** para potencias, y funciones como sin(), cos(), sqrt(), etc."
     ),
 )
 
 if formula_texto:
   try:
-    # Convertir el texto en una expresión matemática usando SymPy
-    expresion = sp.sympify(formula_texto)
+    # Configurar las transformaciones para aceptar multiplicación implícita (2b -> 2*b)
+    # y potencias con el símbolo ^ (x^2 -> x**2)
+    transformaciones = standard_transformations + (
+        implicit_multiplication_application,
+        convert_xor,
+    )
+
+    # Convertir el texto en una expresión matemática usando parse_expr
+    expresion = parse_expr(formula_texto, transformations=transformaciones)
 
     # Mostrar la fórmula en formato matemático bonito (LaTeX)
     st.markdown("### Tu fórmula:")
@@ -49,7 +62,7 @@ if formula_texto:
               key=f"input_{var}",
           )
 
-      # Botón o cálculo automático del resultado
+      # Cálculo automático del resultado
       resultado = expresion.subs(valores).evalf()
 
       st.markdown("### Resultado:")
@@ -61,8 +74,8 @@ if formula_texto:
       st.markdown("### Resultado:")
       st.success(f"**{resultado:.4f}**")
 
-  except (sp.SympifyError, TypeError, ValueError):
+  except Exception:
     st.error(
-        "No pude entender la fórmula. Revisa que esté bien escrita (por ejemplo,"
-        " usa `2 * x` en lugar de `2x`)."
+        "No pude entender la fórmula. Revisa que esté bien escrita "
+        "(por ejemplo: `2x + 3y`, `5(a + b)` o `x^2`)."
     )
