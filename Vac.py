@@ -16,11 +16,11 @@ st.write(
     " las variables automáticamente para que les des el valor que quieras."
 )
 
-# Entrada de la fórmula por parte del usuario (vacía por defecto y sin help)
+# Entrada de la fórmula por parte del usuario (vacía y sin ejemplo)
 formula_texto = st.text_input(
     "Escribe tu fórmula aquí:",
     value="",
-    placeholder="Ejemplo: 2b + 3x - 5y",
+    placeholder="",
 )
 
 if formula_texto.strip():
